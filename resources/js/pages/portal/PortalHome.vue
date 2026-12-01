@@ -42,7 +42,7 @@
         </v-alert>
 
         <!-- Numbers for the user's office / role -->
-                <div class="portal-tiles">
+                <div class="portal-tiles" :class="{ 'clerk-personal-tiles': isClerk && !isOfficeView }">
                     <template v-for="tile in tiles" :key="tile.key">
                     <component
                         :is="tile.go ? 'button' : 'div'"
@@ -439,6 +439,33 @@ useSmartPoll(load);
     .portal-toolbar .home-period {
         flex: 1 1 100%;
         min-width: 0;
+    }
+}
+/* Cap the staff tiles at three columns so the icon + number + copy have
+   enough room. Six cards then sit as two rows of three instead of being
+   squeezed into one row where labels and hints clip. */
+.workspace-shell .workspace-dashboard--staff .portal-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1359px) {
+    .workspace-shell .workspace-dashboard--staff .portal-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 759px) {
+    .workspace-shell .workspace-dashboard--staff .portal-tiles {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (min-width: 1100px) {
+    .workspace-shell .workspace-dashboard--staff .portal-tiles.clerk-personal-tiles {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .clerk-personal-tiles > :nth-child(-n + 2) {
+        grid-column: span 3;
+    }
+    .clerk-personal-tiles > :nth-child(n + 3) {
+        grid-column: span 2;
     }
 }
 .clerk-summary-card {

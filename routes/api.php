@@ -60,6 +60,7 @@ Route::prefix('auth')->group(function () {
     Route::post('/register', [RegistrationController::class, 'register'])->middleware(['guest', 'throttle:6,1']);
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
     Route::get('/me', [AuthController::class, 'me'])->middleware(['auth:sanctum', EnsureActiveAccount::class]);
+    Route::put('/role', [AuthController::class, 'switchRole'])->middleware(['auth:sanctum', EnsureActiveAccount::class]);
 });
 
 // "My Profile" for every signed-in account (the shared guest viewer is refused).
@@ -302,6 +303,8 @@ Route::middleware(['auth:sanctum', EnsureActiveAccount::class, BlockViewer::clas
         // Read-only for staff: visibility is scoped by TransactionVisibility.
         Route::get('/transactions/archive', [TransactionArchiveController::class, 'index']);
         Route::post('/transactions', [TransactionController::class, 'store']);
+        Route::post('/transactions/bulk', [TransactionController::class, 'bulkUpdate'])
+            ->middleware(EnsureOfficeAdmin::class);
         Route::get('/transactions/{transaction}', [TransactionController::class, 'show'])
             ->middleware(EnsureTransactionOffice::class);
         Route::get('/transactions/{transaction}/steps/{step}/receivers', [\App\Http\Controllers\Api\TransactionReceivingOfficerController::class, 'showAdmin'])

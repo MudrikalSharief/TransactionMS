@@ -1,116 +1,47 @@
 <template>
-    <!-- After a clerk signs in: how many tasks wait at their office. A navy
-         folder tab (seal, office code, count) on a rounded card; the summary
-         and its tally on the left, the office's RECEIVED stamp on the right
-         (pressed on as it opens), actions below. -->
     <v-dialog
         v-model="open"
-        max-width="780"
-        transition="tray-pull"
-        scrim="#1A1F2B"
-        class="tray-dialog"
+        max-width="560"
+        scrim="#cbd6e6"
+        class="task-notice-dialog"
         @after-leave="markSeen"
     >
-        <div class="tray" role="document" aria-labelledby="tray-greet" aria-describedby="tray-summary">
-            <div class="tray-top">
-                <div class="tray-tab">
-                    <!-- Folder tab: rounded on the left, curving down into
-                         the card's navy top edge on the right. -->
-                    <svg class="tray-tab-shape" viewBox="0 0 360 64" preserveAspectRatio="none" aria-hidden="true">
-                        <defs>
-                            <linearGradient id="tray-tab-fill" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0" stop-color="#1f3f7e" />
-                                <stop offset="1" stop-color="#0f2a5c" />
-                            </linearGradient>
-                        </defs>
-                        <path d="M0 64 V30 Q0 0 30 0 H262 C292 0 300 18 312 36 C322 54 332 64 360 64 Z" fill="url(#tray-tab-fill)" />
-                    </svg>
-                    <img class="tray-tab-seal" :src="'/zamboanga-seal.png'" alt="" width="34" height="34" />
-                    <span class="tray-tab-code">{{ officeCode }}</span>
-                    <span class="tray-tab-sep" aria-hidden="true"></span>
-                    <span class="tray-tab-count" :aria-label="`${total} waiting`">{{ total }}</span>
-                </div>
-                <button type="button" class="tray-close" aria-label="Close" @click="open = false">
-                    <v-icon size="26">mdi-close</v-icon>
+        <div class="task-notice" role="document" aria-labelledby="task-notice-title" aria-describedby="task-notice-intro">
+            <button type="button" class="task-notice__close" aria-label="Close pending tasks notice" @click="open = false">
+                <v-icon size="22" aria-hidden="true">mdi-close</v-icon>
+            </button>
+
+            <h2 id="task-notice-title" class="task-notice__title">
+                {{ total }} {{ total === 1 ? "pending task" : "pending tasks" }}
+            </h2>
+            <p id="task-notice-intro" class="task-notice__intro">
+                {{ greeting }}, {{ user?.name }}. Here is what needs attention in
+                <strong>{{ officeName }} ({{ officeCode }})</strong>.
+            </p>
+
+            <ul class="task-notice__metrics" aria-label="Task status summary">
+                <li v-for="t in tally" :key="t.key" :class="'task-notice__metric--' + t.key">
+                    <span class="task-notice__metric-icon" aria-hidden="true">
+                        <v-icon size="19">{{ t.icon }}</v-icon>
+                    </span>
+                    <span class="task-notice__metric-copy">
+                        <span>{{ t.label }}</span>
+                        <strong>{{ t.n }}</strong>
+                    </span>
+                </li>
+            </ul>
+            <p v-if="fresh.length || almostDue.length" class="task-notice__hint">
+                <span v-if="fresh.length">{{ fresh.length }} new since your last sign-in</span>
+                <span v-if="almostDue.length">{{ almostDue.length }} almost due</span>
+            </p>
+
+            <div class="task-notice__actions">
+                <button type="button" class="task-notice__primary" @click="openApprovals">
+                    Open tasks
                 </button>
-            </div>
-
-            <div class="tray-card">
-                <div class="tray-body">
-                    <!-- Summary only: how many are pending at the office, and a
-                         tally of what needs attention (no per-document list). -->
-                    <div class="tray-info">
-                        <p id="tray-greet" class="tray-greet">
-                            <v-icon size="24" aria-hidden="true">mdi-account-outline</v-icon>
-                            {{ greeting }}, {{ user?.name }}.
-                        </p>
-                        <div class="tray-headline">
-                            <span class="tray-icon" aria-hidden="true">
-                                <v-icon size="40">mdi-clipboard-check-outline</v-icon>
-                            </span>
-                            <div>
-                                <h2 id="tray-summary" class="tray-summary">
-                                    {{ total }} {{ total === 1 ? "Pending Task" : "Pending Tasks" }} in office {{ officeCode }}.
-                                </h2>
-                                <span class="tray-rule" aria-hidden="true"></span>
-                            </div>
-                        </div>
-                        <p class="tray-office">
-                            <v-icon size="24" aria-hidden="true">mdi-sitemap-outline</v-icon>
-                            {{ officeName }}
-                        </p>
-                        <ul v-if="tally.length" class="tally">
-                            <li v-for="t in tally" :key="t.key" :class="{ 'is-zero': !t.n }">
-                                <span class="tally-pill" :class="`tally-pill--${t.key}`">
-                                    <v-icon size="20" aria-hidden="true">{{ t.icon }}</v-icon>
-                                    {{ t.mark }}
-                                </span>
-                                <span class="tally-n">{{ t.n }}</span>
-                                <span class="tally-label">{{ t.label }}</span>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <!-- Round RECEIVED rubber stamp: a double outer ring, the word
-                         curving round the top and again round the bottom, an
-                         inner ring, and a double-outlined band across the middle
-                         with the word in tall condensed capitals. -->
-                    <div class="rcv" aria-hidden="true">
-                        <div class="rcv-ink">
-                            <svg class="rcv-svg" viewBox="0 0 240 240" width="240" height="240">
-                                <defs>
-                                    <path id="rcv-arc-top" d="M 42 120 A 78 78 0 0 1 198 120" />
-                                    <path id="rcv-arc-bottom" d="M 22 120 A 98 98 0 0 0 218 120" />
-                                </defs>
-                                <circle cx="120" cy="120" r="113" class="rcv-stroke" stroke-width="4.5" />
-                                <circle cx="120" cy="120" r="106" class="rcv-stroke" stroke-width="1.5" />
-                                <circle cx="120" cy="120" r="74" class="rcv-stroke" stroke-width="2.5" />
-                                <text class="rcv-arc">
-                                    <textPath href="#rcv-arc-top" startOffset="50%" text-anchor="middle">{{ STAMP_WORD }}</textPath>
-                                </text>
-                                <text class="rcv-arc">
-                                    <textPath href="#rcv-arc-bottom" startOffset="50%" text-anchor="middle">{{ STAMP_WORD }}</textPath>
-                                </text>
-                                <!-- The band covers the inner ring across the middle -->
-                                <rect x="4" y="90" width="232" height="60" rx="12" fill="#fff" />
-                                <rect x="4" y="90" width="232" height="60" rx="12" class="rcv-stroke" stroke-width="4.5" />
-                                <rect x="11" y="97" width="218" height="46" rx="8" class="rcv-stroke" stroke-width="1.5" />
-                                <text x="120" y="135" text-anchor="middle" class="rcv-word">{{ STAMP_WORD }}</text>
-                            </svg>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="tray-foot">
-                    <button type="button" class="tray-btn tray-btn--later" @click="open = false">
-                        <v-icon size="24" aria-hidden="true">mdi-clock-outline</v-icon>
-                        Remind me later
-                    </button>
-                    <button type="button" class="tray-btn tray-btn--open" @click="openApprovals">
-                        <v-icon size="24" aria-hidden="true">mdi-open-in-new</v-icon>
-                        Open tasks
-                    </button>
-                </div>
+                <button type="button" class="task-notice__later" @click="open = false">
+                    Remind me later
+                </button>
             </div>
         </div>
     </v-dialog>
@@ -168,29 +99,17 @@ const fresh = computed(() => {
 
 const total = computed(() => rows.value.length);
 
-// Tally under the summary; only the kinds that apply.
+// Three task states in the compact summary; new arrivals are noted below.
 const tally = computed(() => {
-    const almost = almostDue.value.length;
     return [
-        { key: "pending", mark: "Pending", icon: "mdi-tray-arrow-down", n: pending.value.length, label: "waiting to be received" },
-        { key: "past", mark: "Past due", icon: "mdi-alert", n: pastDue.value.length, label: "past the time limit", always: true },
-        {
-            key: "due",
-            mark: "On time",
-            icon: "mdi-check-circle-outline",
-            n: dueNow.value.length,
-            label: almost ? `on time, ${almost} almost due` : "on time",
-            always: true,
-        },
-        { key: "new", mark: "New", icon: "mdi-bell-ring-outline", n: fresh.value.length, label: "since your last sign-in" },
-    ].filter((t) => t.always || t.n > 0);
+        { key: "pending", icon: "mdi-tray-arrow-down", n: pending.value.length, label: "Waiting to receive" },
+        { key: "past", icon: "mdi-alert-circle-outline", n: pastDue.value.length, label: "Past due" },
+        { key: "due", icon: "mdi-check-circle-outline", n: dueNow.value.length, label: "On time" },
+    ];
 });
 
 const officeCode = computed(() => user.value?.office?.code || "In-tray");
 const officeName = computed(() => user.value?.office?.name || "Receiving");
-
-// The stamp's word: round the top, round the bottom and across the band.
-const STAMP_WORD = "RECEIVED";
 
 const manila = (opts) => new Date(now.value).toLocaleString("en-US", { timeZone: "Asia/Manila", ...opts });
 const greeting = computed(() => {
@@ -250,541 +169,211 @@ function openApprovals() {
 </script>
 
 <style>
-/* Teleported dialog: global styles, prefixed "tray" / "tally" / "rcv".
-   Palette: deep navy tab and actions, seal gold, light blue-grey panels. */
-@property --ink-r {
-    syntax: "<percentage>";
-    inherits: false;
-    initial-value: 160%;
+.task-notice-dialog .v-overlay__scrim {
+    background-color: rgba(203, 214, 230, 0.45) !important;
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+    opacity: 1;
 }
 
-.tray-dialog .v-overlay__scrim {
-    opacity: 0.6;
-}
-.tray {
-    --navy: #0f2a5c;
-    --navy-2: #1f3f7e;
-    --blue: #1d56c4;
-    --gold: #f2b33d;
-    --ink: #0f2a6b;
-    --red: #c62828;
-    --text: #13213f;
-    --muted: #4a5672;
-    --panel: #eef3fa;
-    position: relative;
-    font-family: "Inter", "Public Sans", system-ui, "Segoe UI", Roboto, sans-serif;
-    color: var(--text);
+.task-notice-dialog .v-overlay__content {
+    max-height: calc(100dvh - 24px);
 }
 
-/* ---- Folder tab and close button ---- */
-.tray-top {
+.task-notice {
     position: relative;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    height: 64px;
-}
-.tray-tab {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 14px;
-    width: 360px;
-    max-width: 82%;
-    height: 64px;
-    padding: 0 0 4px 24px;
-    color: #fff;
-}
-.tray-tab-shape {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-}
-.tray-tab > :not(.tray-tab-shape) {
-    position: relative;
-}
-.tray-tab-seal {
-    border-radius: 50%;
-    background: #fff;
-    padding: 1px;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
-}
-.tray-tab-code {
-    font-family: "Montserrat", "Inter", sans-serif;
-    font-weight: 800;
-    font-size: 1.45rem;
-    letter-spacing: 0.02em;
-}
-.tray-tab-sep {
-    width: 2px;
-    height: 30px;
-    background: rgba(255, 255, 255, 0.55);
-}
-.tray-tab-count {
-    display: grid;
-    place-items: center;
-    min-width: 38px;
-    height: 38px;
-    padding: 0 8px;
-    border-radius: 8px;
-    background: linear-gradient(180deg, #f7c255, var(--gold));
-    color: #fff;
-    font-family: "Montserrat", "Inter", sans-serif;
-    font-weight: 800;
-    font-size: 1.3rem;
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 1px 1px rgba(120, 70, 0, 0.35);
-}
-.tray-close {
-    position: absolute;
-    right: 0;
-    top: 0;
-    z-index: 2;
-    display: grid;
-    place-items: center;
-    width: 54px;
-    height: 54px;
-    border: 2px solid rgba(255, 255, 255, 0.85);
-    border-radius: 12px;
-    background: linear-gradient(180deg, #2b3a58, #1a2540);
-    color: #fff;
-    cursor: pointer;
-    box-shadow: 0 8px 18px -8px rgba(8, 18, 52, 0.8);
-    transition: filter 0.15s ease;
-}
-.tray-close:hover,
-.tray-close:focus-visible {
-    filter: brightness(1.2);
-    outline: none;
-}
-
-/* ---- The card: navy top edge joining the tab, rounded corners ---- */
-.tray-card {
-    position: relative;
-    overflow: hidden;
-    border-top: 12px solid var(--navy);
-    border-radius: 0 28px 28px 28px;
-    background: #fff;
-    box-shadow: 0 30px 70px -20px rgba(8, 18, 52, 0.6);
-}
-
-.tray-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 1px 270px;
-    gap: 0 26px;
-    padding: 26px 30px 22px 30px;
-}
-/* Thin divider between the summary and the stamp. */
-.tray-body::before {
-    content: "";
-    grid-column: 2;
-    grid-row: 1;
-    width: 1px;
-    background: #dde4ef;
-}
-.tray-info {
-    grid-column: 1;
-    grid-row: 1;
-    min-width: 0;
-}
-.tray-greet {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0 0 18px;
-    padding-left: 12px;
-    border-left: 3px solid var(--gold);
-    font-size: 1.05rem;
-    color: var(--text);
-}
-.tray-greet .v-icon {
-    color: var(--navy);
-}
-.tray-headline {
-    display: flex;
-    align-items: flex-start;
-    gap: 18px;
-}
-.tray-icon {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 72px;
-    height: 72px;
+    overflow-y: auto;
+    max-height: calc(100dvh - 24px);
+    padding: 66px 36px 26px;
+    border: 1px solid #e7edf5;
     border-radius: 16px;
-    background: #e3ecfb;
-    color: var(--navy);
+    background: #fff;
+    box-shadow: 0 25px 64px rgba(39, 62, 100, 0.18);
+    color: #17233b;
+    font-family: "Inter", "Public Sans", system-ui, sans-serif;
+    text-align: center;
 }
-.tray-summary {
+
+.task-notice__close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #60708b;
+    cursor: pointer;
+}
+
+.task-notice__close:hover {
+    background: #eef3fb;
+    color: #163a79;
+}
+
+.task-notice__title {
     margin: 0;
-    font-family: "Montserrat", "Inter", sans-serif;
-    font-size: 1.85rem;
+    font-size: clamp(1.4rem, 4vw, 1.75rem);
     font-weight: 800;
-    line-height: 1.15;
-    letter-spacing: -0.01em;
-    color: var(--text);
-    max-width: 15ch;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
 }
-.tray-rule {
-    display: block;
-    width: 72%;
-    height: 3px;
-    margin-top: 12px;
-    border-radius: 2px;
-    background: var(--gold);
+
+.task-notice__intro {
+    max-width: 46ch;
+    margin: 10px auto 26px;
+    color: #59677d;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
 }
-.tray-office {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 16px 0 0 90px;
-    font-size: 1.12rem;
+
+.task-notice__intro strong {
+    color: #233f70;
     font-weight: 700;
-    color: var(--blue);
 }
-.tally {
-    margin: 18px 0 0 18px;
+
+.task-notice__metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
     padding: 0;
     list-style: none;
+    text-align: left;
+}
+
+.task-notice__metrics li {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-}
-.tally li {
-    display: flex;
     align-items: center;
-    gap: 14px;
-    font-size: 1.02rem;
-    color: var(--text);
-}
-.tally-pill {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-width: 150px;
-    padding: 8px 16px;
-    border-radius: 12px;
-    font-family: "Montserrat", "Inter", sans-serif;
-    font-size: 0.92rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-.tally-pill--past {
-    background: #fde3e1;
-    color: var(--red);
-}
-.tally-pill--due {
-    background: #dde8fb;
-    color: var(--navy);
-}
-.tally-pill--new {
-    background: #e3ecfb;
-    color: var(--blue);
-}
-.tally li.is-zero .tally-pill--past {
-    background: #f1f3f7;
-    color: #7a8396;
-}
-.tally-n {
-    min-width: 22px;
-    font-family: "Montserrat", "Inter", sans-serif;
-    font-size: 1.35rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-}
-.tally-label {
-    color: var(--text);
+    justify-content: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 7px;
+    text-align: center;
 }
 
-/* ---- Receiving stamp ---------------------------------------------------- */
-.rcv {
-    grid-column: 3;
-    grid-row: 1;
-    position: relative;
-    align-self: center;
-    width: 270px;
-    height: 270px;
-    transform: rotate(-6deg);
-}
-/* The stamp's shadow coming down before contact. */
-.rcv::before {
-    content: "";
-    position: absolute;
-    left: 30px;
-    top: 30px;
-    width: 210px;
-    height: 210px;
+.task-notice__metric-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    background: rgba(8, 18, 52, 0.5);
-    filter: blur(16px);
-    opacity: 0;
-    animation: rcv-shadow 0.32s ease-in 0.3s both;
-    pointer-events: none;
-}
-.rcv-ink {
-    position: relative;
-    width: 270px;
-    height: 270px;
-    color: var(--ink);
-    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 var(--ink-r), transparent calc(var(--ink-r) + 18%));
-    mask-image: radial-gradient(circle at 50% 50%, #000 var(--ink-r), transparent calc(var(--ink-r) + 18%));
-    animation: rcv-press 0.5s cubic-bezier(0.3, 0.7, 0.2, 1) 0.58s both;
-}
-.rcv-svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-}
-.rcv-stroke {
-    fill: none;
-    stroke: currentColor;
-}
-.rcv-fill {
-    fill: currentColor;
-}
-/* Tall condensed capitals, like a rubber stamp's letters. */
-.rcv-arc {
-    fill: currentColor;
-    font-family: "Oswald", "Arial Narrow", "Montserrat", sans-serif;
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: 0.2em;
-}
-.rcv-word {
-    fill: currentColor;
-    font-family: "Oswald", "Arial Narrow", "Montserrat", sans-serif;
-    font-size: 41px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
+    background: #e4faf2;
+    color: #078755;
 }
 
-/* ---- Actions: light panel with the city hall faintly at the left ---- */
-.tray-foot {
-    position: relative;
-    display: flex;
-    justify-content: flex-end;
-    gap: 16px;
-    padding: 20px 26px 22px;
-    background: var(--panel);
+.task-notice__metric--past .task-notice__metric-icon {
+    background: #fff0eb;
+    color: #b4342d;
 }
-.tray-foot::before {
-    content: "";
-    position: absolute;
-    left: -10px;
-    bottom: -6px;
-    width: 300px;
-    height: 120px;
-    background: url("/footer-hall.webp") left bottom / auto 92% no-repeat;
-    opacity: 0.13;
-    pointer-events: none;
+
+.task-notice__metric--due .task-notice__metric-icon {
+    background: #e8f2ff;
+    color: #145ab3;
 }
-.tray-foot::after {
-    content: "";
-    position: absolute;
-    left: -40px;
-    bottom: -38px;
-    width: 420px;
-    height: 70px;
-    border-radius: 50%;
-    background: rgba(29, 86, 196, 0.08);
-    pointer-events: none;
+
+.task-notice__metric-copy {
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+    gap: 2px;
+    color: #5c6a7e;
+    font-size: 0.73rem;
+    line-height: 1.2;
+    text-align: center;
 }
-.tray-btn {
-    position: relative;
-    z-index: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    min-width: 230px;
-    height: 58px;
-    padding: 0 24px;
-    border: 0;
-    border-radius: 12px;
-    font-family: "Montserrat", "Inter", sans-serif;
+
+.task-notice__metric-copy strong {
+    color: #17233b;
     font-size: 1rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+}
+
+.task-notice__hint {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin: 12px 0 0;
+    color: #53647d;
+    font-size: 0.77rem;
+}
+
+.task-notice__hint span::before {
+    content: "•";
+    margin-right: 6px;
+    color: #1768e8;
+}
+
+.task-notice__actions {
+    display: grid;
+    gap: 8px;
+    margin-top: 24px;
+}
+
+.task-notice__primary,
+.task-notice__later {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border: 0;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
     cursor: pointer;
-    transition: filter 0.15s ease, transform 0.15s ease;
 }
-.tray-btn:hover {
-    filter: brightness(1.05);
-    transform: translateY(-1px);
-}
-.tray-btn:focus-visible {
-    outline: 3px solid rgba(29, 86, 196, 0.45);
-    outline-offset: 3px;
-}
-.tray-btn--later {
-    background: linear-gradient(180deg, #f3f6fb, #dfe7f3);
-    color: var(--navy);
-    box-shadow: inset 0 0 0 1px #cfd9ea, 0 6px 14px -10px rgba(15, 42, 92, 0.6);
-}
-.tray-btn--open {
-    background: linear-gradient(180deg, #1f3f7e, var(--navy));
+
+.task-notice__primary {
+    background: #1768e8;
     color: #fff;
-    box-shadow: 0 12px 22px -12px rgba(15, 42, 92, 0.9);
+    box-shadow: 0 5px 12px rgba(23, 104, 232, 0.16);
 }
 
-/* ---- Entrance: pulled up, then the stamp is pressed ---------- */
-.tray-pull-enter-active {
-    animation: tray-pull 0.34s cubic-bezier(0.2, 0.8, 0.25, 1) both;
-}
-.tray-pull-enter-active .tray-card {
-    animation: paper-jolt 0.16s ease-out 0.62s;
-}
-.tray-pull-leave-active {
-    transition: opacity 0.18s ease, transform 0.18s ease;
-}
-.tray-pull-leave-to {
-    opacity: 0;
-    transform: translateY(14px);
-}
-@keyframes tray-pull {
-    from {
-        opacity: 0;
-        transform: translateY(46px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-@keyframes rcv-shadow {
-    0% {
-        opacity: 0;
-        transform: scale(1.35) translate(10px, -14px);
-    }
-    85% {
-        opacity: 0.55;
-    }
-    100% {
-        opacity: 0;
-        transform: scale(1) translate(0, 0);
-    }
-}
-@keyframes rcv-press {
-    0% {
-        --ink-r: 0%;
-        opacity: 0;
-        transform: rotate(-6deg) scale(1.07);
-    }
-    12% {
-        opacity: 1;
-    }
-    55% {
-        transform: rotate(0.6deg) scale(0.985);
-    }
-    100% {
-        --ink-r: 160%;
-        opacity: 1;
-        transform: rotate(0) scale(1);
-    }
-}
-@keyframes paper-jolt {
-    0%,
-    100% {
-        transform: none;
-    }
-    45% {
-        transform: translateY(2px);
-    }
+.task-notice__primary:hover {
+    background: #0e56c7;
 }
 
-/* ---- Narrow screens: the stamp sits under the summary ---- */
-@media (max-width: 760px) {
-    .tray-tab {
-        width: 280px;
-        gap: 10px;
-        padding-left: 16px;
-    }
-    .tray-tab-code {
-        font-size: 1.15rem;
-    }
-    .tray-close {
-        width: 44px;
-        height: 44px;
-    }
-    .tray-body {
-        grid-template-columns: minmax(0, 1fr);
-        padding: 20px 18px 14px;
-    }
-    .tray-body::before {
-        display: none;
-    }
-    .rcv {
-        grid-column: 1;
-        grid-row: 2;
-        justify-self: center;
-        margin-top: 4px;
-        width: 160px;
-        height: 160px;
-    }
-    .rcv::before {
-        left: 18px;
-        top: 18px;
-        width: 124px;
-        height: 124px;
-    }
-    .rcv-ink {
-        transform-origin: top left;
-        scale: 0.5926;
-    }
-    .tray-summary {
-        font-size: 1.45rem;
-    }
-    .tray-icon {
-        width: 56px;
-        height: 56px;
-    }
-    .tray-office {
-        margin-left: 74px;
-        font-size: 1rem;
-    }
-    .tally {
-        margin-left: 0;
-    }
-    .tally-pill {
-        min-width: 128px;
-        padding: 7px 12px;
-    }
-    .tray-foot {
-        flex-direction: column-reverse;
-        padding: 16px 18px 18px;
-    }
-    .tray-btn {
-        width: 100%;
-        min-width: 0;
-    }
+.task-notice__later {
+    background: transparent;
+    color: #22539a;
 }
 
-/* The notice never scrolls: on short phones the stamp steps aside so the
-   summary and both buttons stay on screen. */
-@media (max-width: 760px) and (max-height: 800px) {
-    .rcv {
-        display: none;
-    }
+.task-notice__later:hover {
+    background: #eef3fb;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .tray-pull-enter-active,
-    .tray-pull-enter-active .tray-card,
-    .rcv::before,
-    .rcv-ink {
-        animation: none !important;
+.task-notice button:focus-visible {
+    outline: 3px solid #f2b33d;
+    outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+    .task-notice {
+        padding: 64px 16px 18px;
+        border-radius: 14px;
     }
-    .rcv-ink {
-        -webkit-mask-image: none;
-        mask-image: none;
+
+    .task-notice__intro {
+        margin-bottom: 17px;
+    }
+
+    .task-notice__metrics {
+        gap: 2px;
+    }
+
+    .task-notice__metrics li {
+        padding: 8px 5px;
+    }
+
+    .task-notice__metric-copy {
+        font-size: 0.69rem;
     }
 }
 </style>
