@@ -133,6 +133,9 @@
 .workspace-shell .workspace-dashboard .summary-row--office {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.workspace-shell .workspace-dashboard .summary-row > .summary-strip--overdue-transactions {
+    grid-column: 1 / -1;
+}
 @media (max-width: 1199px) {
     .workspace-shell .workspace-dashboard .summary-row--office {
         grid-template-columns: repeat(2, minmax(0, 1fr));

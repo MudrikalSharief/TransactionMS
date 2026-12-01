@@ -49,7 +49,7 @@
                         v-if="isClerk"
                         :type="tile.go ? 'button' : undefined"
                         class="summary-strip clerk-summary-card"
-                        :class="{ 'clerk-summary-card--static': !tile.go }"
+                        :class="{ 'clerk-summary-card--static': !tile.go, 'overdue-transactions-card': tile.key.endsWith('overdue_transactions') }"
                         :role="tile.go ? undefined : 'group'"
                         :aria-label="`${tile.label}: ${tile.value}`"
                         @click="tile.go && tile.go()"
@@ -69,6 +69,7 @@
                     </component>
                     <StatCard
                         v-else
+                        :class="{ 'overdue-transactions-card': tile.key.endsWith('overdue_transactions') }"
                         :label="tile.label"
                         :value="tile.value"
                         :hint="tile.hint"
@@ -467,6 +468,9 @@ useSmartPoll(load);
     .clerk-personal-tiles > :nth-child(n + 3) {
         grid-column: span 2;
     }
+}
+.workspace-shell .workspace-dashboard--staff .portal-tiles > .overdue-transactions-card {
+    grid-column: 1 / -1;
 }
 .clerk-summary-card {
     padding: 0;

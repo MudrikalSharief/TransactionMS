@@ -83,13 +83,13 @@
                 {{ summaryError }}
             </v-alert>
             <!-- Office-wide step cards, then Overdue Steps, Release, and
-                 Overdue Transactions: six tiles, three per row on desktop. -->
+                 a full-row Overdue Transactions card. -->
             <div class="summary-row" :class="{ 'summary-row--office': hasOfficeStepCards }">
                 <div
                     v-for="tile in headlineTiles"
                     :key="tile.key"
                     class="summary-strip"
-                    :class="{ 'summary-stale': summaryLoading && summary }"
+                    :class="{ 'summary-stale': summaryLoading && summary, 'summary-strip--overdue-transactions': tile.key === 'overdue_transactions' }"
                 >
                     <div class="summary-seg" :class="`summary-seg--${tile.variant}`">
                         <span class="summary-seg-icon" aria-hidden="true">
