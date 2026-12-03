@@ -135,7 +135,7 @@ class DashboardSummaryController extends Controller
     }
 
     /**
-     * One month of Transaction Status counts, the top three overdue step +
+     * One month of Transaction Status counts, ranked overdue step +
      * office pairs, and the open papers with a late step that month grouped
      * by filing office. The month and office filters narrow the step data;
      * the pie uses only the month and keeps the office grouping by filer.
@@ -147,6 +147,7 @@ class DashboardSummaryController extends Controller
             'office_id' => ['nullable', 'integer', 'exists:offices,id'],
             'office_ids' => ['nullable', 'array'],
             'office_ids.*' => ['integer', 'exists:offices,id'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 
         $user = $request->user();
@@ -185,9 +186,10 @@ class DashboardSummaryController extends Controller
         $windowStart = $monthStart->copy()->subMonths(2);
         $windowFrom = $windowStart->copy()->utc();
         $windowTo = $monthStart->copy()->addMonthNoOverflow()->utc();
+        $limit = (int) ($data['limit'] ?? 3);
 
         $key = 'dash:overdue-overview:v2:'.md5(json_encode([
-            $data['month'] ?? null, $filterOfficeIds, $this->scopeOfficeId,
+            $data['month'] ?? null, $filterOfficeIds, $this->scopeOfficeId, $limit,
         ]));
 
         $payload = \Illuminate\Support\Facades\Cache::remember(
@@ -199,6 +201,7 @@ class DashboardSummaryController extends Controller
                 $windowFrom,
                 $windowTo,
                 $filterOfficeIds,
+                $limit,
             ),
         );
 
@@ -1107,6 +1110,7 @@ class DashboardSummaryController extends Controller
         Carbon $windowFrom,
         Carbon $windowTo,
         array $filterOfficeIds,
+        int $limit = 3,
     ): array {
         $buckets = [];
         $bucketList = [];
@@ -1270,7 +1274,7 @@ class DashboardSummaryController extends Controller
             ->sort(fn ($a, $b) => $b['count'] <=> $a['count']
                 ?: strcmp($a['step'], $b['step'])
                 ?: strcmp($a['office']['code'] ?? '', $b['office']['code'] ?? ''))
-            ->take(3)
+            ->take($limit)
             ->values()
             ->all();
 

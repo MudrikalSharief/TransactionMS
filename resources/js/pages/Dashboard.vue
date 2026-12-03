@@ -83,13 +83,13 @@
                 {{ summaryError }}
             </v-alert>
             <!-- Office-wide step cards, then Overdue Steps, Release, and
-                 a full-row Overdue Transactions card. -->
+                 Overdue Transactions: six tiles, three per row on desktop. -->
             <div class="summary-row" :class="{ 'summary-row--office': hasOfficeStepCards }">
                 <div
                     v-for="tile in headlineTiles"
                     :key="tile.key"
                     class="summary-strip"
-                    :class="{ 'summary-stale': summaryLoading && summary, 'summary-strip--overdue-transactions': tile.key === 'overdue_transactions' }"
+                    :class="{ 'summary-stale': summaryLoading && summary }"
                 >
                     <div class="summary-seg" :class="`summary-seg--${tile.variant}`">
                         <span class="summary-seg-icon" aria-hidden="true">
@@ -230,7 +230,20 @@
                                 <v-icon color="#005EED" size="20">mdi-format-list-bulleted</v-icon>
                             </v-avatar>
                             <span class="text-subtitle-1 font-weight-bold dash-head-title">Top Overdue Steps</span>
-                            <v-spacer />
+                            <label class="topsteps-limit">
+                                Top
+                                <input
+                                    v-model="topStepsLimitInput"
+                                    type="number"
+                                    min="1"
+                                    max="50"
+                                    step="1"
+                                    inputmode="numeric"
+                                    aria-label="Number of top overdue steps"
+                                    @change="topStepsLimitInput = String(topStepsLimit)"
+                                />
+                                steps
+                            </label>
                             <v-menu location="bottom end" offset="6" :close-on-content-click="true">
                                 <template #activator="{ props }">
                                     <button
@@ -852,6 +865,8 @@ watch(myOfficeId, (id) => {
 
 // ---- Top Overdue Steps: its own month filter, independent of the chart ----
 const topStepsMonth = ref(initialMonth)
+const topStepsLimitInput = ref('3')
+const topStepsLimit = computed(() => Math.min(50, Math.max(1, Math.trunc(Number(topStepsLimitInput.value)) || 3)))
 const topStepsMonthOptions = computed(() => monthOptions())
 const topStepsData = ref(null)
 const topStepsLoading = ref(false)
@@ -860,7 +875,7 @@ let topStepsRequest = 0
 const topStepsMonthLabel = computed(
     () => topStepsData.value?.label || topStepsMonthOptions.value.find((o) => o.value === topStepsMonth.value)?.title || topStepsMonth.value,
 )
-const topSteps = computed(() => topStepsData.value?.steps || [])
+const topSteps = computed(() => (topStepsData.value?.steps || []).slice(0, topStepsLimit.value))
 
 const chartData = ref(null)
 const chartLoading = ref(false)
@@ -871,24 +886,23 @@ let chartRequest = 0
 // to the all-time summary. It has its own month filter, independent of the
 // chart's Month/Office filters.
 // ---- Shared overdue overview fetch (chart and top steps) ----
-// One payload carries the chart and step data, so a month/office filter is
-// fetched once and cached per user; concurrent callers share the same
-// in-flight request.
-const overviewCacheKey = (month, officeIds = []) =>
+// The chart and step list use the same endpoint with different row limits.
+// Cache each month, office selection, and limit per user.
+const overviewCacheKey = (month, officeIds = [], limit = 3) =>
     scopedKey(
         `${CacheKeys.overdueOverview}:${month}:${officeIds.length
             ? [...officeIds].sort((a, b) => a - b).join(',')
-            : 'all'}`,
+            : 'all'}:${limit}`,
         auth.user.value?.id ?? storedUserId(),
     )
 
 const overviewInFlight = new Map()
-function fetchOverdueOverview(month, officeIds = []) {
-    const key = overviewCacheKey(month, officeIds)
+function fetchOverdueOverview(month, officeIds = [], limit = 3) {
+    const key = overviewCacheKey(month, officeIds, limit)
     const existing = overviewInFlight.get(key)
     if (existing) return existing
 
-    const params = { month }
+    const params = { month, limit }
     if (isOfficeHead.value) {
         if (officeIds.length) params.office_id = officeIds[0]
     } else if (isGlobalDashboard.value && officeIds.length) {
@@ -916,8 +930,8 @@ function fetchOverdueOverview(month, officeIds = []) {
 const cachedOverview = readCache(overviewCacheKey(initialMonth, officeIdsForFetch.value))
 if (cachedOverview != null) {
     chartData.value = cachedOverview
-    topStepsData.value = cachedOverview
 }
+topStepsData.value = readCache(overviewCacheKey(initialMonth, officeIdsForFetch.value, 50))
 
 async function loadChart({ silent = false } = {}) {
     if (!canSeeSummary.value) return
@@ -955,7 +969,7 @@ async function loadTopSteps({ silent = false } = {}) {
     if (!canSeeSummary.value) return
     const mine = ++topStepsRequest
     const officeIds = [...officeIdsForFetch.value]
-    const cached = readCache(overviewCacheKey(topStepsMonth.value, officeIds))
+    const cached = readCache(overviewCacheKey(topStepsMonth.value, officeIds, 50))
     if (cached != null) {
         topStepsData.value = cached
         topStepsLoading.value = false
@@ -964,7 +978,7 @@ async function loadTopSteps({ silent = false } = {}) {
     }
     topStepsError.value = ''
     try {
-        const data = await fetchOverdueOverview(topStepsMonth.value, officeIds)
+        const data = await fetchOverdueOverview(topStepsMonth.value, officeIds, 50)
         if (mine !== topStepsRequest) return
         topStepsData.value = data
     } catch (e) {

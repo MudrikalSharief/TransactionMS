@@ -13,6 +13,7 @@ class OfficerReassignmentController extends Controller
 {
     public function show(Transaction $transaction, Request $request, OfficerAssignmentAccess $access)
     {
+        abort_unless($this->activeRoleCanReassign($request), 403, 'Only an administrator can reassign an officer.');
         abort_unless($access->canManage($transaction, $request->user()), 403, 'Only an authorized office administrator can reassign this officer.');
         $data = $request->validate(['run_id' => ['nullable', 'integer', 'min:1']]);
         $runId = isset($data['run_id']) ? (int) $data['run_id'] : null;
@@ -24,6 +25,7 @@ class OfficerReassignmentController extends Controller
 
     public function store(Transaction $transaction, Request $request, OfficerAssignmentAccess $access, AuditService $audit)
     {
+        abort_unless($this->activeRoleCanReassign($request), 403, 'Only an administrator can reassign an officer.');
         abort_unless($access->canManage($transaction, $request->user()), 403, 'Only an authorized office administrator can reassign this officer.');
         $data = $request->validate([
             'run_id' => ['required', 'integer', 'min:1'],
@@ -82,5 +84,15 @@ class OfficerReassignmentController extends Controller
             $tx->unsetRelation('runs');
             return response()->json(['data' => $access->metadata($tx, $request->user(), true, $run->id)]);
         });
+    }
+
+    private function activeRoleCanReassign(Request $request): bool
+    {
+        $user = $request->user();
+        if (!$request->hasSession()) return $user->isSuperadmin() || $user->isOfficeAdmin();
+
+        $roles = $user->roles->sortBy('pivot.created_at');
+        $active = $roles->firstWhere('id', $request->session()->get('active_role_id')) ?? $roles->first();
+        return in_array($active?->code, ['admin', 'superadmin'], true);
     }
 }

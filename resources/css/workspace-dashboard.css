@@ -133,9 +133,6 @@
 .workspace-shell .workspace-dashboard .summary-row--office {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.workspace-shell .workspace-dashboard .summary-row > .summary-strip--overdue-transactions {
-    grid-column: 1 / -1;
-}
 @media (max-width: 1199px) {
     .workspace-shell .workspace-dashboard .summary-row--office {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -289,12 +286,41 @@ html.dark .workspace-shell .workspace-dashboard [data-card="topsteps"] {
 .workspace-shell .workspace-dashboard [data-card="topsteps"] .dash-panel .lgu-head {
     border-bottom: 1px solid var(--ws-line, #e4edfb);
     color: var(--overdue-ink);
+    flex-wrap: wrap;
+    gap: 8px;
 }
 .workspace-shell .workspace-dashboard [data-card="topsteps"] .dash-head-title {
     flex: 0 1 auto;
+    margin-right: auto;
+}
+.workspace-shell .workspace-dashboard [data-card="topsteps"] .dash-body {
+    overflow-y: auto;
 }
 .workspace-shell .workspace-dashboard [data-card="topsteps"] .topsteps-month {
     white-space: nowrap;
+}
+.workspace-shell .workspace-dashboard .topsteps-limit {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    font-size: var(--tms-text-xs);
+    font-weight: 600;
+}
+.workspace-shell .workspace-dashboard .topsteps-limit input {
+    width: 58px;
+    min-height: 36px;
+    padding: 4px 6px;
+    border: 1px solid var(--ws-line, #dbe7f6);
+    border-radius: 12px;
+    background: var(--ws-surface, #fff);
+    color: var(--overdue-ink, #111d4d);
+    text-align: center;
+    font: inherit;
+}
+.workspace-shell .workspace-dashboard .topsteps-limit input:focus-visible {
+    outline: 2px solid var(--ws-blue, #0055ed);
+    outline-offset: 2px;
 }
 .workspace-shell .workspace-dashboard .topsteps-month {
     display: inline-flex;

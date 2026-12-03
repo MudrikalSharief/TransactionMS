@@ -88,10 +88,26 @@ class OfficerReassignmentTest extends TestCase
     public function test_regular_and_wrong_office_administrators_cannot_reassign(): void
     {
         Sanctum::actingAs($this->receiver);
+        $this->getJson($this->url())->assertForbidden();
         $this->postJson($this->url(), ['run_id' => $this->run->id, 'version' => 0, 'assigned_to' => $this->officer->id, 'reason' => 'No'])->assertForbidden();
         $wrong = Office::create(['code' => 'WRONG', 'name' => 'Wrong']);
         $this->admin->update(['office_id' => $wrong->id]);
         $this->assign()->assertForbidden();
+    }
+
+    public function test_active_clerk_role_cannot_reassign_even_when_account_also_has_admin_role(): void
+    {
+        $this->withHeader('Referer', 'http://localhost');
+        $this->actingAs($this->admin);
+        $clerkId = Role::where('code', 'clerk')->value('id');
+        $adminId = Role::where('code', 'admin')->value('id');
+
+        $this->withSession(['active_role_id' => $clerkId]);
+        $this->getJson($this->url())->assertForbidden();
+        $this->postJson($this->url(), ['run_id' => $this->run->id, 'version' => 0, 'assigned_to' => $this->officer->id, 'reason' => 'No'])->assertForbidden();
+
+        $this->withSession(['active_role_id' => $adminId]);
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.can_reassign', true);
     }
 
     public function test_departed_pending_archived_and_completed_visits_cannot_be_assigned(): void

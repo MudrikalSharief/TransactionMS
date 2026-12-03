@@ -37,7 +37,7 @@
                     </div>
                 </div>
                 <div class="tx-actions">
-                    <button v-if="tx?.officer_assignment?.can_reassign" type="button" class="tx-back" aria-label="Reassign officer" @click="reassignmentOpen = true">
+                    <button v-if="canReassignOfficer" type="button" class="tx-back" aria-label="Reassign officer" @click="reassignmentOpen = true">
                         <v-icon size="18" aria-hidden="true">mdi-account-switch-outline</v-icon>
                         <span>Reassign officer</span>
                     </button>
@@ -158,7 +158,7 @@
                             This step is assigned to
                             <b>{{ tx?.officer_assignment?.current_officer?.name || 'another officer' }}</b>.
                             You can view it, but only its assigned officer can act.
-                            <template v-if="tx?.officer_assignment?.can_reassign"> Use Reassign if you need to take over the work.</template>
+                            <template v-if="canReassignOfficer"> Use Reassign if you need to take over the work.</template>
                         </template>
                         <template v-else>
                             This step is now at
@@ -534,7 +534,7 @@
             @deleted="removeAttachment"
         />
 
-        <OfficerReassignmentDialog v-model="reassignmentOpen" :tx-id="route.params.id" @saved="onOfficerReassigned" @unavailable="load" />
+        <OfficerReassignmentDialog v-if="isSuperadmin() || isOfficeAdmin" v-model="reassignmentOpen" :tx-id="route.params.id" @saved="onOfficerReassigned" @unavailable="load" />
 
         <v-dialog v-model="remarksDialog" max-width="560">
             <v-card class="pm-dialog" flat>
@@ -1312,6 +1312,7 @@ function hydrateStepDataForm() {
 const auth = useAuth();
 
 const isOfficeAdmin = computed(() => isOfficeAdminUser(auth.user.value));
+const canReassignOfficer = computed(() => (isSuperadmin() || isOfficeAdmin.value) && tx.value?.officer_assignment?.can_reassign);
 const canManageArchive = computed(() => isSuperadmin() || isOfficeAdmin.value);
 // The current step is parked at the signed-in user's office.
 const currentStepIsMine = computed(() => {

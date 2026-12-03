@@ -26,6 +26,18 @@
                     <p class="pw-sub">{{ listSubtitle }}</p>
                 </div>
                 <div class="pw-tools">
+                    <v-menu location="bottom end">
+                        <template #activator="{ props }">
+                            <button v-bind="props" type="button" class="pw-btn" :disabled="!!exporting || !shown.length" :aria-label="exporting ? 'Exporting transactions' : 'Export transactions'">
+                                <v-icon size="17">mdi-download</v-icon>
+                                {{ exporting ? 'Exporting…' : 'Export' }}
+                            </button>
+                        </template>
+                        <v-list density="compact">
+                            <v-list-item title="Excel (.xlsx)" prepend-icon="mdi-microsoft-excel" @click="exportAs('excel')" />
+                            <v-list-item title="PDF (.pdf)" prepend-icon="mdi-file-pdf-box" @click="exportAs('pdf')" />
+                        </v-list>
+                    </v-menu>
                     <button type="button" class="pw-btn" :disabled="loading" @click="load">
                         <v-icon size="17">mdi-refresh</v-icon>
                         Refresh
@@ -367,6 +379,8 @@ import TableLoader from "@/components/TableLoader.vue";
 import LoadingVeil from "@/components/LoadingVeil.vue";
 import StepProgress from "@/components/StepProgress.vue";
 import WorklistSummary from "@/components/portal/WorklistSummary.vue";
+import { exportTransactionList } from "@/utils/transactionListExport";
+import { toast } from "@/composables/useToast";
 
 const route = useRoute();
 const router = useRouter();
@@ -403,6 +417,7 @@ const loading = ref(true);
 // the in-table loader instead.
 const entering = ref(true);
 const error = ref("");
+const exporting = ref("");
 const search = ref("");
 const page = ref(1);
 
@@ -463,7 +478,7 @@ const summaryTiles = computed(() => {
             icon: "mdi-calendar-today",
             tone: "success",
         }
-        : { key: "completed", label: "Completed", value: list.filter((t) => t.is_done).length, icon: "mdi-check-circle-outline", tone: "success" };
+        : { key: "completed", label: "Release", value: list.filter((t) => t.is_done).length, icon: "mdi-check-circle-outline", tone: "success" };
     return [
         { key: "open", label: "Open", value: open.length, icon: "mdi-file-document-outline", tone: "info" },
         { key: "due", label: "Due soon", value: open.filter((t) => dueState(t) === "due").length, icon: "mdi-clock-alert-outline", tone: "warning" },
@@ -524,6 +539,20 @@ const shown = computed(() => {
         })
         .sort((a, b) => dir * (new Date(a.created_at) - new Date(b.created_at) || a.id - b.id));
 });
+async function exportAs(format) {
+    if (exporting.value) return;
+    exporting.value = format;
+    try {
+        await exportTransactionList(format, shown.value, {
+            archive: isHistory.value,
+            printedBy: user.value?.name,
+        });
+    } catch {
+        toast.error("Export failed. Please try again.");
+    } finally {
+        exporting.value = "";
+    }
+}
 const pageCount = computed(() => Math.max(1, Math.ceil(shown.value.length / PER_PAGE)));
 const pagedShown = computed(() => shown.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE));
 const emptyText = computed(() => (

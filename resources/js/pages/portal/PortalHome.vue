@@ -42,14 +42,14 @@
         </v-alert>
 
         <!-- Numbers for the user's office / role -->
-                <div class="portal-tiles" :class="{ 'clerk-personal-tiles': isClerk && !isOfficeView }">
+                <div class="portal-tiles">
                     <template v-for="tile in tiles" :key="tile.key">
                     <component
                         :is="tile.go ? 'button' : 'div'"
                         v-if="isClerk"
                         :type="tile.go ? 'button' : undefined"
                         class="summary-strip clerk-summary-card"
-                        :class="{ 'clerk-summary-card--static': !tile.go, 'overdue-transactions-card': tile.key.endsWith('overdue_transactions') }"
+                        :class="{ 'clerk-summary-card--static': !tile.go }"
                         :role="tile.go ? undefined : 'group'"
                         :aria-label="`${tile.label}: ${tile.value}`"
                         @click="tile.go && tile.go()"
@@ -69,7 +69,6 @@
                     </component>
                     <StatCard
                         v-else
-                        :class="{ 'overdue-transactions-card': tile.key.endsWith('overdue_transactions') }"
                         :label="tile.label"
                         :value="tile.value"
                         :hint="tile.hint"
@@ -441,36 +440,6 @@ useSmartPoll(load);
         flex: 1 1 100%;
         min-width: 0;
     }
-}
-/* Cap the staff tiles at three columns so the icon + number + copy have
-   enough room. Six cards then sit as two rows of three instead of being
-   squeezed into one row where labels and hints clip. */
-.workspace-shell .workspace-dashboard--staff .portal-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-@media (max-width: 1359px) {
-    .workspace-shell .workspace-dashboard--staff .portal-tiles {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-@media (max-width: 759px) {
-    .workspace-shell .workspace-dashboard--staff .portal-tiles {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-@media (min-width: 1100px) {
-    .workspace-shell .workspace-dashboard--staff .portal-tiles.clerk-personal-tiles {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-    .clerk-personal-tiles > :nth-child(-n + 2) {
-        grid-column: span 3;
-    }
-    .clerk-personal-tiles > :nth-child(n + 3) {
-        grid-column: span 2;
-    }
-}
-.workspace-shell .workspace-dashboard--staff .portal-tiles > .overdue-transactions-card {
-    grid-column: 1 / -1;
 }
 .clerk-summary-card {
     padding: 0;

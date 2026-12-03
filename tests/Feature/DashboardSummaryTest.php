@@ -519,6 +519,16 @@ class DashboardSummaryTest extends TestCase
             ->assertJsonPath('overdue_by_office.1.code', 'GSO')
             ->assertJsonPath('overdue_by_office.1.count', 1);
 
+        $this->getJson('/api/admin/dashboard/overdue-overview?month=2026-08&limit=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'steps')
+            ->assertJsonPath('steps.1.step', 'Payroll end');
+        $this->getJson('/api/admin/dashboard/overdue-overview?month=2026-08&limit=5')
+            ->assertOk()
+            ->assertJsonCount(3, 'steps');
+        $this->getJson('/api/admin/dashboard/overdue-overview?month=2026-08&limit=51')
+            ->assertUnprocessable();
+
         // The office filter is by the office handling the step. Only the two
         // transactions with a GSO step count, and the same two rows rank.
         $this->getJson('/api/admin/dashboard/overdue-overview?month=2026-08&office_id='.$gso->id)

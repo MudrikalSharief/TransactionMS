@@ -20,6 +20,18 @@
           </p>
         </div>
         <div class="tl-tools">
+          <v-menu location="bottom end">
+            <template #activator="{ props: menuProps }">
+              <button v-bind="menuProps" type="button" class="tl-export" :disabled="!!exporting || !meta.total" :aria-label="exporting ? 'Exporting transactions' : 'Export transactions'">
+                <v-icon size="18">mdi-download</v-icon>
+                {{ exporting ? 'Exporting…' : 'Export' }}
+              </button>
+            </template>
+            <v-list density="compact">
+              <v-list-item title="Excel (.xlsx)" prepend-icon="mdi-microsoft-excel" @click="exportAs('excel')" />
+              <v-list-item title="PDF (.pdf)" prepend-icon="mdi-file-pdf-box" @click="exportAs('pdf')" />
+            </v-list>
+          </v-menu>
           <div class="tl-search" role="search">
             <v-icon class="tl-search-icon" size="19">mdi-magnify</v-icon>
             <input
@@ -696,6 +708,7 @@ import { useTransactions } from '@/composables/useTransactions'
 import { useTransactionTypes } from '@/composables/useTransactionTypes'
 import { useOffices } from '@/composables/useOffices'
 import { useAuth, isOfficeAdminUser } from '@/composables/useAuth'
+import { useApi } from '@/composables/useApi'
 import { useSmartPoll } from '@/composables/useSmartPoll'
 import { toast } from '@/composables/useToast'
 import LoadingVeil from '@/components/LoadingVeil.vue'
@@ -704,12 +717,14 @@ import StepProgress from '@/components/StepProgress.vue'
 import NewTransactionDialog from '@/components/NewTransactionDialog.vue'
 import ArchiveActionDialog from '@/components/ArchiveActionDialog.vue'
 import { officeIcon } from '@/utils/officeIcons'
+import { exportTransactionList } from '@/utils/transactionListExport'
 
 const props = defineProps({
   archive: { type: Boolean, default: false },
 })
 
 const router = useRouter()
+const { api } = useApi()
 const isArchive = computed(() => props.archive)
 const txStore = useTransactions({ archived: isArchive.value })
 const { items, loading, meta, fetchAll, create, archive: archiveTx, unarchive, setPrivacy, bulkUpdate } = txStore
@@ -737,6 +752,7 @@ const canManage = computed(() => isSuperadmin.value || auth.user.value?.office !
 const dialog = ref(false)
 const saving = ref(false)
 const error = ref('')
+const exporting = ref('')
 const search = ref('')
 const selected = ref([])
 const tableWrap = ref(null)
@@ -799,6 +815,33 @@ function requestParams(pageNo) {
     date_from: dateFrom.value || '',
     date_to: dateTo.value || '',
     access: filterAccess.value || '',
+  }
+}
+
+async function exportAs(format) {
+  if (exporting.value) return
+  exporting.value = format
+  try {
+    const params = { ...requestParams(1), per_page: 100 }
+    const endpoint = isArchive.value ? '/api/admin/transactions/archive' : '/api/admin/transactions'
+    const rows = []
+    let pageNo = 1
+    let lastPage = 1
+    do {
+      const response = await api.get(endpoint, { params: { ...params, page: pageNo }, timeout: 20000 })
+      rows.push(...(response.data?.data || []))
+      lastPage = response.data?.meta?.last_page || 1
+      pageNo += 1
+    } while (pageNo <= lastPage)
+    await exportTransactionList(format, rows, {
+      archive: isArchive.value,
+      includeAccess: canManageArchive.value,
+      printedBy: auth.user.value?.name,
+    })
+  } catch (e) {
+    toast.error(e?.response?.data?.message || 'Export failed. Please try again.')
+  } finally {
+    exporting.value = ''
   }
 }
 
@@ -1325,13 +1368,29 @@ html.dark .tl-page {
 }
 .tl-tools {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     min-width: 0;
     max-width: 100%;
     margin-left: auto;
 }
+.tl-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 13px;
+    border: 1px solid var(--tl-line);
+    border-radius: 0;
+    background: var(--tl-panel);
+    color: var(--tl-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.tl-export:disabled { opacity: .55; cursor: not-allowed; }
 .tl-search {
     position: relative;
     width: 320px;
