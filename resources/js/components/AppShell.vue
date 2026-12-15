@@ -277,12 +277,20 @@
             @focusout="onNavFocusOut"
         >
             <div v-if="workspaceMode" class="workspace-sidebar-brand" :class="{ 'workspace-sidebar-brand--rail': rail && !mobile }">
-                <img :src="'/zamboanga-seal.png'" alt="City Government of Zamboanga seal" />
-                <div v-if="!rail || mobile" class="workspace-sidebar-wordmark">
-                    <span>CITY GOVERNMENT OF</span>
-                    <strong>ZAMBOANGA</strong>
-                    <span class="workspace-sidebar-product">TRANSACTIONS</span>
-                </div>
+                <router-link
+                    :to="homePath"
+                    class="workspace-sidebar-brand-link"
+                    :title="homeLabel"
+                    :aria-label="homeLabel"
+                    v-tooltip:top="rail && !mobile ? homeLabel : false"
+                >
+                    <img :src="'/zamboanga-seal.png'" alt="City Government of Zamboanga seal" />
+                    <div v-if="!rail || mobile" class="workspace-sidebar-wordmark">
+                        <span>CITY GOVERNMENT OF</span>
+                        <strong>ZAMBOANGA</strong>
+                        <span class="workspace-sidebar-product">TRANSACTIONS</span>
+                    </div>
+                </router-link>
                 <v-btn v-if="mobile" icon="mdi-close" size="small" variant="text" aria-label="Close navigation" @click="drawer = false" />
             </div>
             <v-list nav color="primary" class="nav-groups">
@@ -632,6 +640,9 @@ const isOfficeAdmin = computed(() => isOfficeAdminUser(auth.user.value));
 
 // admin (superadmin/admin) | staff (user portal) | viewer (read-only tracking)
 const kind = computed(() => userKind(auth.user.value));
+// Sidebar logo destination: each role's own homepage/dashboard.
+const homePath = computed(() => homePathFor(auth.user.value));
+const homeLabel = computed(() => `Go to ${kind.value === "viewer" ? "Track Transactions" : kind.value === "staff" ? "Home" : "Dashboard"}`);
 // Guest tracker pages show only a standalone Login action.
 const isTrackerView = computed(() => kind.value === "viewer" && !canSwitchRoles.value && route.meta?.kind === "viewer");
 // Shared and teleported surfaces use the same boundary. Excluded routes lose
